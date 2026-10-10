@@ -60,9 +60,9 @@ Telegram 기반 개인 AI 비서 Marvis를 Stack Chan에 탑재해, 화면·표�
 
 ## 검토 필요 (갱신)
 
-- [ ] StackChan World 앱의 MCP 등록 가능 여부와 방식(기기 → 클라우드 → 내 서버인지, 내 서버가 바깥으로 연결하는지)
+- [x] StackChan World 앱의 MCP 등록 가능 여부와 방식 → **가능, 경로 A.** (2026-09-30) 앱이 주는 "MCP access point"(`wss://api.xiaozhi.me/mcp/?token=…`)에 **맥미니가 밖으로** 붙는다. 포트·터널 불필요. `marvis/stackchan.py`가 봇 프로세스 안 스레드로 연결하고, 지금은 개인 데이터 없는 `marvis_hello` 하나만 낸다. 주소는 `.env`의 `STACKCHAN_MCP_ENDPOINT`(토큰 포함, 로그에서 가림)
 - [ ] 기기 쪽 클라우드로 일정·프로젝트 내용이 넘어가는 것을 받아들일지 (프라이버시)
-- [ ] 한국어 STT가 "기억해줘"·날짜 표현을 얼마나 원문 그대로 넘기는지 — 저장 파서가 원문에 기대고 있다
+- [x] 한국어 STT가 "기억해줘"·날짜 표현을 얼마나 원문 그대로 넘기는지 — 저장 파서가 원문에 기대고 있다 → **(2026-09-30) 순정 AI Agent 언어 목록에 한국어가 없다.** 경로 A로는 한국어 원문이 Marvis까지 오지 않는다. 자가 호스팅(경로 B: 내 서버가 STT·TTS를 고르고 Marvis `handle_message`를 뇌로 쓴다)을 검토한다. 참고: warble, dotty-stackchan, xiaozhi-esp32-server
 - [ ] 상시 대기 전원(550mAh라 거의 USB 상시 연결 전제), 마이크 음소거 방법
 - [ ] 커스텀 경로 참고: stackchan-mcp(XiaoZhi 기반 StackChan용 MCP 게이트웨이), M5Stack 공식 펌웨어 빌드 문서
 
