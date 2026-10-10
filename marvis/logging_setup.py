@@ -30,6 +30,7 @@ from .settings import (
     ANTHROPIC_API_KEY,
     GEMINI_API_KEY,
     SIRI_SHORTCUT_SECRET,
+    STACKCHAN_MCP_ENDPOINT,
     TELEGRAM_BOT_TOKEN,
 )
 
@@ -38,7 +39,7 @@ REDACTED = "***REDACTED***"
 # 요청 URL 을 통째로 찍는 라이브러리들. 이 로그가 알려주는 것은 "요청이
 # 나갔다" 뿐인데, 그 대가로 토큰을 파일에 적습니다. 문제가 생기면 WARNING
 # 이상으로 올라오므로 진단에도 지장이 없습니다.
-NOISY_LOGGERS = ("httpx", "httpcore", "google_genai", "urllib3")
+NOISY_LOGGERS = ("httpx", "httpcore", "google_genai", "urllib3", "websockets")
 
 # 설정에서 읽은 값과 무관하게, 텔레그램 토큰 모양을 한 것은 전부 지웁니다.
 # 토큰을 바꾼 직후처럼 .env 의 값과 로그에 흐르는 값이 다를 수 있습니다.
@@ -69,7 +70,7 @@ class RedactingFormatter(logging.Formatter):
 def redact(text: str) -> str:
     """로그가 아닌 곳(사용자 메시지, 예외 문구)에서 쓸 수 있는 같은 규칙."""
     for secret in (TELEGRAM_BOT_TOKEN, GEMINI_API_KEY, ANTHROPIC_API_KEY,
-                   SIRI_SHORTCUT_SECRET):
+                   SIRI_SHORTCUT_SECRET, STACKCHAN_MCP_ENDPOINT):
         if secret and len(secret) >= 12 and secret in text:
             text = text.replace(secret, REDACTED)
     return _TOKEN_SHAPED.sub(f"bot{REDACTED}", text)
@@ -86,7 +87,7 @@ def configure_logging(level: int = logging.INFO) -> None:
         RedactingFormatter(
             "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
             [TELEGRAM_BOT_TOKEN, GEMINI_API_KEY, ANTHROPIC_API_KEY,
-             SIRI_SHORTCUT_SECRET],
+             SIRI_SHORTCUT_SECRET, STACKCHAN_MCP_ENDPOINT],
         )
     )
 

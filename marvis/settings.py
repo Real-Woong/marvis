@@ -29,6 +29,10 @@ SIRI_SHORTCUT_SECRET = os.getenv("SIRI_SHORTCUT_SECRET")
 SIRI_WEBHOOK_HOST = os.getenv("SIRI_WEBHOOK_HOST", "127.0.0.1")
 SIRI_WEBHOOK_PORT = int(os.getenv("SIRI_WEBHOOK_PORT", "8081"))
 
+# StackChan World 앱의 "MCP access point" 주소(wss://api.xiaozhi.me/mcp/?token=...).
+# 토큰이 주소 안에 들어 있으니 .env 에만 둡니다. 비어 있으면 연결하지 않습니다.
+STACKCHAN_MCP_ENDPOINT = os.getenv("STACKCHAN_MCP_ENDPOINT")
+
 # Phase 0부터 모든 상태는 SQLite에 저장합니다. 아래 JSON 경로들은 최초 1회
 # 마이그레이션(marvis/migrate.py)에서 읽기 전용으로만 사용합니다.
 # MARVIS_DB_FILE로 다른 경로를 지정할 수 있습니다(테스트, 별도 인스턴스 운영).
