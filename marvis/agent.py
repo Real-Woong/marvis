@@ -128,7 +128,7 @@ def _log_trace(source: str, user_text: str, result: AgentResult, elapsed_ms: int
 
 
 def run_turn(
-    client, user_text: str, source: str = "telegram", dry_run: bool = False
+    client, user_text: str, source: str = "telegram", dry_run: bool = False, role: str = "legacy"
 ) -> AgentResult:
     """사용자 발화 하나를 도구를 써서 처리합니다.
 
@@ -138,8 +138,13 @@ def run_turn(
     """
     started = time.monotonic()
     system = build_system_prompt()
+    if role != "legacy":
+        system += ("\n현재 역할: " + role + ". " +
+                   ("개인 일정·할 일·리마인더만 처리한다. 프로젝트 상태·아이디어는 프로젝트 봇으로 안내한다. 명시적으로 요청한 프로젝트 마감 알림은 개인 일정으로 저장한다."
+                    if role == "personal" else
+                    "프로젝트 상태·다음 할 일·막힌 점·아이디어만 처리한다. 개인 일정과 모든 시간 알림은 개인 비서 봇으로 안내한다. 프로젝트 마감은 원본에 유지하고 일정으로 복제하지 않는다. 아이디어는 add_project_note로 원본에 기록한다. 막힌 점 갱신은 update_project의 blockers를 사용한다. 모든 조회는 list_projects로 실제 원본과 색인을 확인한다."))
     messages: list[Message] = [Message(role="user", text=user_text)]
-    tools = schemas()
+    tools = schemas(role=role)
 
     result = AgentResult()
     total_usage = None
@@ -185,7 +190,7 @@ def run_turn(
                 result.error = "tool_call_limit"
                 stop = True
                 break
-            content = execute(call.name, call.args, source=source, dry_run=dry_run)
+            content = execute(call.name, call.args, source=source, dry_run=dry_run, role=role)
             result.tool_calls.append(
                 {"name": call.name, "args": call.args, "ok": "error" not in content}
             )

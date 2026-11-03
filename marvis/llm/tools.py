@@ -14,6 +14,7 @@
 from datetime import datetime, timedelta
 from typing import Any, Callable
 
+from ..db import transaction, log_event
 from ..memory import (
     counts_summary,
     create_item,
@@ -41,7 +42,7 @@ from ..projects import (
     load_projects,
     update_project,
 )
-from ..secretary import WriteBackError, sync as sync_secretary_projects
+from ..secretary import WriteBackError, project_details, sync as sync_secretary_projects
 from ..settings import KST
 from ..time_utils import now_kst, today_kst_date
 
@@ -384,6 +385,7 @@ def _list_projects(status=None, **_):
                 "status": i["status"],
                 "sub_status": i["sub_status"],
                 "next_steps": i["next_steps"],
+                "details": project_details(i["status_path"]) if i["status_path"] else {"note": i["note"]},
                 "muted_from_briefing": bool(i["muted_from_briefing"]),
             }
             for i in items
@@ -507,6 +509,7 @@ def _update_project(
     current = saved[0] if saved else project
     return {
         "updated": True,
+        "verified": bool(saved),
         "name": current["name"],
         "status": current["status"],
         "sub_status": current["sub_status"],
@@ -562,7 +565,7 @@ def _add_project_note(name, note, source="telegram", **_):
         ) from error
 
     # 실제로 파일에 적힌 줄을 그대로 돌려줍니다.
-    return {"added": True, "name": project["name"], "entry": entry}
+    return {"added": True, "verified": True, "name": project["name"], "entry": entry}
 
 
 
@@ -816,13 +819,13 @@ def _clarify(question, options=None, **_):
 TERMINAL_TOOLS = {"clarify"}
 
 
-def schemas() -> list[dict]:
+def schemas(role: str = "legacy") -> list[dict]:
     """어댑터에 넘길 도구 스키마 목록."""
-    return [spec.schema() for spec in REGISTRY.values()]
+    return [spec.schema() for spec in REGISTRY.values() if tool_allowed(spec.name, role)]
 
 
 def execute(
-    name: str, args: dict, source: str = "telegram", dry_run: bool = False
+    name: str, args: dict, source: str = "telegram", dry_run: bool = False, role: str = "legacy"
 ) -> dict:
     """도구를 검증하고 실행합니다. 실패도 dict로 돌려줍니다(예외 아님).
 
@@ -830,6 +833,8 @@ def execute(
     검증은 그대로 도는 것이 중요합니다 — shadow 로그에 "이 인자로는 어차피
     실패했을 것"이라는 정보까지 남아야 골든셋으로 쓸 수 있습니다.
     """
+    if not tool_allowed(name, role):
+        return {"error": "wrong_role", "message": "담당 봇에서 요청해주세요.", "hint": "개인 일정과 알림은 개인 비서 봇, 프로젝트 업무는 프로젝트 봇 담당입니다."}
     spec = REGISTRY.get(name)
     if spec is None:
         return {
@@ -864,3 +869,55 @@ def context_summary() -> dict:
         "recurrences": len(list_recurrences()),
         "project_names": [p["name"] for p in load_projects()],
     }
+
+
+PROJECT_TOOLS = {"list_projects", "add_project", "update_project", "add_project_note"}
+
+def tool_allowed(name, role):
+    if role not in ("legacy", "personal", "project"):
+        return False
+    if role == "legacy" or name == "clarify":
+        return True
+    return (name in PROJECT_TOOLS) if role == "project" else (name not in PROJECT_TOOLS)
+
+
+@tool(
+    name="update_schedule",
+    description="기존 개인 일정·할 일의 본문, 날짜 또는 알림 시각을 수정한다. 먼저 목록을 조회해 번호를 확인한다. 알림 시각을 바꾸면 발송 상태를 초기화한다.",
+    parameters={"type": "object", "properties": {
+        "seq": {"type": "integer"}, "content": {"type": "string"},
+        "schedule_date": {"type": "string", "description": "YYYY-MM-DD"},
+        "reminder_at": {"type": "string", "description": "YYYY-MM-DD HH:MM:SS; 빈 문자열이면 알림 해제"},
+    }, "required": ["seq"]}, writes=True,
+)
+def _update_schedule(seq, content=None, schedule_date=None, reminder_at=None, source="telegram", **_):
+    item = get_item(seq)
+    if not item or item["type"] != "schedule" or item["archived"] or item["done"]:
+        raise ToolError("not_found", "미완료 개인 일정을 찾지 못했습니다.")
+    fields = {}
+    if content is not None:
+        if not content.strip():
+            raise ToolError("invalid_content", "내용은 비워둘 수 없습니다.")
+        fields["content"] = content
+    if schedule_date is not None:
+        _parse_date(schedule_date, "schedule_date")
+        fields["schedule_date"] = schedule_date
+    if schedule_date is not None and reminder_at is None and item["reminder_at"]:
+        reminder_at = schedule_date + item["reminder_at"][10:]
+    if reminder_at is not None:
+        if reminder_at:
+            reminder = _parse_datetime(reminder_at, "reminder_at")
+            if reminder <= now_kst():
+                raise ToolError("past_reminder", "미래 알림 시각을 지정해주세요.")
+            reminder_date = reminder.strftime(DATE_FORMAT)
+            if schedule_date is not None and schedule_date != reminder_date:
+                raise ToolError("reminder_outside_schedule_date", "일정일과 알림일을 같은 날로 맞춰주세요.")
+            fields["schedule_date"] = reminder_date
+        fields.update(reminder_at=reminder_at or None, reminded=0, reminded_at=None)
+    if not fields:
+        raise ToolError("empty_update", "수정할 내용을 알려주세요.")
+    with transaction() as tx:
+        tx.execute("UPDATE items SET " + ", ".join(f"{key} = ?" for key in fields) + " WHERE seq = ?", (*fields.values(), seq))
+        log_event(tx, "item.updated", entity="item", entity_id=item["id"], source=source, payload=fields)
+    updated = get_item(seq)
+    return {"seq": seq, "verified": all(updated[k] == v for k, v in fields.items()), "item": updated}

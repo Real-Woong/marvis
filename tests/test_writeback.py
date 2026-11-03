@@ -168,6 +168,34 @@ class WriteBackLoopTest(unittest.TestCase):
         secretary.sync(force=True)
         self.seq = load_projects()[0]["seq"]
 
+    def test_state_file_keeps_handoff_and_supports_writeback_and_notes(self):
+        self.status_md.unlink()
+        state = self.project_dir / "_STATE.md"
+        original = """# Alpha handoff
+> Last updated: 2026-01-01
+## Project Overview
+- **Project name:** Alpha
+- **Core concept:** 상세 인수인계 보존
+## Tech Stack
+- Python
+## Next Tasks
+### 1. 기존 다음 할 일
+세부 설명과 마감: 2026-12-31
+"""
+        state.write_text(original, encoding="utf-8")
+        try:
+            secretary.sync(force=True)
+            self.assertEqual(secretary.status_file("Alpha"), state.resolve())
+            record = secretary.write_back("Alpha", next_steps="새 할 일", blockers=["접근 권한 대기"])
+            self.assertEqual(record["next"], ["새 할 일", "기존 다음 할 일"])
+            self.assertEqual(record["blockers"], ["접근 권한 대기"])
+            self.assertIn(original, state.read_text(encoding="utf-8"))
+            secretary.append_note("Alpha", "새 아이디어")
+            self.assertIn("새 아이디어", secretary.project_details("Alpha")["ideas_and_notes"])
+            self.assertFalse(self.status_md.exists())
+        finally:
+            state.unlink()
+
     def _file(self) -> str:
         return self.status_md.read_text(encoding="utf-8")
 

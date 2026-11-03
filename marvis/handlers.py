@@ -1,5 +1,6 @@
 """Telegram 어댑터입니다. 무엇을 할지는 core가 정하고, 여기서는 보내기만 합니다."""
 
+import asyncio
 import logging
 
 from telegram import Update
@@ -32,7 +33,14 @@ from .voice import send_long_text, send_text_and_voice
 @owner_only
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """채팅 ID를 등록하고 Marvis의 주요 사용 방법을 안내합니다."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
+    role = context.bot_data.get("role", "legacy")
+    if role != "legacy":
+        commands = ("/schedule /memory /done — 개인 일정·할 일·리마인더" if role == "personal"
+                    else "/projects /project_update /ideas — 프로젝트 상태·다음 할 일·막힘·아이디어")
+        await update.message.reply_text(commands + "\n자연어로 요청해도 됩니다. 다른 역할의 업무는 담당 봇으로 안내합니다.")
+        return
+
     message = (
         "안녕하세요. 저는 Marvis입니다.\n\n"
         "이제부터 사용자가 보내는 메시지를 기억하고, 일정/아이디어/할 일을 비서처럼 정리해드릴게요.\n\n"
@@ -71,7 +79,14 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
 @owner_only
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """지원하는 입력 예시와 명령어를 안내합니다."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
+    role = context.bot_data.get("role", "legacy")
+    if role != "legacy":
+        commands = ("/schedule /memory /done — 개인 일정·할 일·리마인더" if role == "personal"
+                    else "/projects /project_update /ideas — 프로젝트 상태·다음 할 일·막힘·아이디어")
+        await update.message.reply_text(commands + "\n자연어로 요청해도 됩니다. 다른 역할의 업무는 담당 봇으로 안내합니다.")
+        return
+
     message = (
         "Marvis 사용 방법:\n\n"
         "1. 그냥 말하면 됩니다.\n예: 내일 병원 예약 확인해야 해\n\n"
@@ -112,7 +127,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 @owner_only
 async def memory_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """최근 기억 20개를 보여줍니다."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
     text = "최근 저장된 기억입니다:\n\n" + format_memories(get_recent_memories(limit=20))
     # 목록은 음성으로 들을 수 없는 길이라 텍스트로만 보냅니다.
     await send_long_text(update, text)
@@ -121,14 +136,14 @@ async def memory_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 @owner_only
 async def schedule_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """현재 남아 있는 일정을 날짜별로 전송합니다."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
     await send_text_and_voice(update, format_schedule_by_date())
 
 
 @owner_only
 async def ideas_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """최근 아이디어를 보여줍니다."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
     ideas = get_ideas()[-MAX_IDEA_CONTEXT_ITEMS:]
     await send_long_text(update, "최근 저장된 아이디어입니다:\n\n" + format_memories(ideas))
 
@@ -136,14 +151,14 @@ async def ideas_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 @owner_only
 async def projects_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """등록된 프로젝트를 진행중/중단으로 묶어 전송합니다."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
     await send_text_and_voice(update, format_all_projects())
 
 
 @owner_only
 async def project_update_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """프로젝트 번호의 상태와 다음 할 일/메모를 갱신합니다."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
     usage = (
         "사용법: /project_update <번호> <진행중|중단> [내용]\n"
         "예: /project_update 1 진행중 검증, Latency 개선\n"
@@ -195,7 +210,7 @@ async def project_update_command(update: Update, context: ContextTypes.DEFAULT_T
 @owner_only
 async def done_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """명령어 인수로 받은 기억 번호를 완료 처리합니다."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
     if not context.args:
         await update.message.reply_text("완료 처리할 번호를 입력해주세요. 예: /done 1")
         return
@@ -213,7 +228,7 @@ async def done_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 @owner_only
 async def forget_all_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """전체 기억을 보관 처리합니다(조회에서 빠지지만 데이터는 남습니다)."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
     count = archive_all_memories()
     await update.message.reply_text(
         f"기억 {count}건을 보관 처리했습니다. 앞으로 조회와 답변에 사용하지 않습니다."
@@ -223,10 +238,18 @@ async def forget_all_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
 @owner_only
 async def handle_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """일반 메시지를 core로 넘기고, 나오는 응답을 순서대로 전송합니다."""
-    save_chat_id(update.effective_chat.id)
+    save_chat_id(update.effective_chat.id, context.bot_data.get("role", "legacy"))
 
     try:
-        for reply in handle_message(update.message.text, source=SOURCE_TELEGRAM):
+        role = context.bot_data.get("role", "legacy")
+        if role == "legacy":
+            replies = handle_message(update.message.text, source=SOURCE_TELEGRAM)
+        else:
+            # 느린 LLM 요청이 다른 봇의 polling/답장을 붙잡지 않게 합니다.
+            replies = await asyncio.to_thread(
+                lambda: list(handle_message(update.message.text, source=SOURCE_TELEGRAM, role=role))
+            )
+        for reply in replies:
             if reply.speak:
                 await send_text_and_voice(update, reply.text)
             else:
@@ -279,3 +302,28 @@ async def on_error(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
         # 안내조차 못 보내면 더 할 수 있는 게 없습니다. 여기서 예외를 다시
         # 올리면 오류 핸들러가 자기 자신을 부르게 됩니다.
         logging.exception("오류 안내 메시지도 보내지 못했습니다")
+
+
+@owner_only
+async def wrong_command(update, context):
+    role = context.bot_data.get("role", "legacy")
+    await update.effective_message.reply_text(
+        "프로젝트 업무는 프로젝트 봇에서 요청해주세요." if role == "personal"
+        else "개인 일정·할 일·마감 리마인더는 개인 비서 봇에서 요청해주세요."
+    )
+
+
+@owner_only
+async def project_ideas_command(update, context):
+    """LLM 요약 없이 원본에 기록한 프로젝트별 아이디어와 막힘을 표시합니다."""
+    from .projects import load_projects
+    from .secretary import project_details, sync
+    save_chat_id(update.effective_chat.id, "project")
+    sync()
+    lines = []
+    for project in load_projects():
+        details = project_details(project["status_path"]) if project["status_path"] else {}
+        notes = details.get("ideas_and_notes") or project.get("note") or "기록 없음"
+        blockers = ", ".join(details.get("blockers", [])) or "없음"
+        lines.append(f"[{project['seq']}] {project['name']}\n막힘: {blockers}\n{notes}")
+    await send_long_text(update, "\n\n".join(lines) or "등록된 프로젝트가 없습니다.")

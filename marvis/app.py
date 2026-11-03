@@ -10,6 +10,7 @@ from .handlers import (
     handle_text,
     help_command,
     ideas_command,
+    project_ideas_command,
     memory_command,
     on_error,
     project_update_command,
@@ -27,39 +28,80 @@ from .settings import TELEGRAM_BOT_TOKEN, validate_required_settings
 from .webhook import start_webhook_server
 
 
-def main() -> None:
-    """설정을 검증하고 알림 작업과 Telegram polling을 시작합니다."""
-    validate_required_settings()
-    # basicConfig 를 쓰지 않습니다. 루트를 INFO 로 열면 httpx 가 요청 URL을
-    # 통째로 찍고, 텔레그램 토큰은 그 URL 경로 안에 있습니다.
-    configure_logging()
-    # 스키마를 만들고, 예전 JSON 데이터가 남아 있으면 1회만 옮깁니다.
-    run_migration_if_needed()
-    # 켜지자마자 SECRETARY의 _STATUS.md 상태를 한 번 당겨옵니다. 브리핑을
-    # 기다리지 않고도 프로젝트 질문에 최신으로 답할 수 있고, 로그 한 줄로
-    # 연동이 살아 있는지 바로 보입니다.
-    try:
-        logging.info("%s", format_sync_result(sync_secretary_projects(force=True)))
-    except Exception as error:
-        logging.exception("SECRETARY 동기화 실패, 이전 상태로 시작합니다: %s", error)
-
-    start_reminder_thread()
-    start_webhook_server()
-    start_stackchan_bridge()
-    # 명령어 핸들러를 먼저 등록하고 마지막에 일반 텍스트를 처리합니다.
-    app = ApplicationBuilder().token(TELEGRAM_BOT_TOKEN).build()
-    app.add_handler(CommandHandler("start", start))
-    app.add_handler(CommandHandler("help", help_command))
-    app.add_handler(CommandHandler("memory", memory_command))
-    app.add_handler(CommandHandler("schedule", schedule_command))
-    app.add_handler(CommandHandler("ideas", ideas_command))
-    app.add_handler(CommandHandler("projects", projects_command))
-    app.add_handler(CommandHandler("project_update", project_update_command))
-    app.add_handler(CommandHandler("done", done_command))
-    app.add_handler(CommandHandler("forget_all_marvis", forget_all_command))
+def build_application(role="legacy"):
+    from .settings import BOT_CONFIG
+    from .handlers import wrong_command
+    token = TELEGRAM_BOT_TOKEN if role == "legacy" else BOT_CONFIG[role]["token"]
+    app = ApplicationBuilder().token(token).build()
+    app.bot_data["role"] = role
+    commands = {"start": start, "help": help_command}
+    if role in ("legacy", "personal"):
+        commands.update(memory=memory_command, schedule=schedule_command,
+                        done=done_command, forget_all_marvis=forget_all_command)
+    if role in ("legacy", "project"):
+        commands.update(projects=projects_command, project_update=project_update_command)
+    if role == "legacy":
+        commands["ideas"] = ideas_command
+    elif role == "project":
+        commands["ideas"] = project_ideas_command
+    for command, handler in commands.items():
+        app.add_handler(CommandHandler(command, handler))
+    app.add_handler(MessageHandler(filters.COMMAND, wrong_command))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_text))
-    # 위 핸들러들에서 새는 예외를 마지막으로 받습니다. 이게 없으면 실패가
-    # 로그에만 남고 보낸 사람에게는 침묵으로 보입니다.
     app.add_error_handler(on_error)
-    print("Marvis bot is running with memory, schedule, reminder, and optimization mode...")
-    app.run_polling()
+    return app
+
+
+async def run_applications(apps):
+    import asyncio
+    from contextlib import AsyncExitStack
+    async with AsyncExitStack() as stack:
+        for app in apps:
+            await stack.enter_async_context(app)
+            await app.start()
+            stack.push_async_callback(app.stop)
+            await app.updater.start_polling()
+            stack.push_async_callback(app.updater.stop)
+        loop = asyncio.get_running_loop()
+        stopped = asyncio.Event()
+        import signal
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            loop.add_signal_handler(sig, stopped.set)
+        await stopped.wait()
+
+
+def acquire_runtime_lock():
+    """같은 DB를 쓰는 두 번째 프로세스는 작업/폴링을 시작하기 전에 종료합니다."""
+    import fcntl
+    from .settings import DB_FILE
+    lock = open(str(DB_FILE) + ".runtime.lock", "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock.close()
+        raise RuntimeError("Marvis is already running for this database") from None
+    return lock
+
+
+def main() -> None:
+    import asyncio
+    from .settings import SPLIT_BOTS, validate_bot_settings
+    configure_logging()
+    if SPLIT_BOTS:
+        validate_bot_settings()
+    else:
+        validate_required_settings()
+    runtime_lock = acquire_runtime_lock()
+    try:
+        run_migration_if_needed()
+        try:
+            logging.info("%s", format_sync_result(sync_secretary_projects(force=True)))
+        except Exception:
+            logging.exception("SECRETARY 동기화 실패, 이전 상태로 시작합니다")
+        start_reminder_thread()
+        start_webhook_server()
+        start_stackchan_bridge()
+        roles = ("personal", "project") if SPLIT_BOTS else ("legacy",)
+        asyncio.run(run_applications([build_application(role) for role in roles]))
+    finally:
+        runtime_lock.close()

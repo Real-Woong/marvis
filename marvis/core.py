@@ -373,7 +373,7 @@ def _log_turn(text: str, source: str, route: str, detail: dict | None = None) ->
         logging.exception("Failed to log turn")
 
 
-def handle_message(text: str, source: str = SOURCE_TELEGRAM) -> Iterator[Reply]:
+def handle_message(text: str, source: str = SOURCE_TELEGRAM, role: str = "legacy") -> Iterator[Reply]:
     """사용자 발화 하나를 처리하고 보낼 메시지를 순서대로 내놓습니다.
 
     제너레이터인 이유는, 진행 상황 안내를 먼저 보내고 나서 (느린) LLM 호출을
@@ -381,6 +381,24 @@ def handle_message(text: str, source: str = SOURCE_TELEGRAM) -> Iterator[Reply]:
     """
     text = (text or "").strip()
     if not text:
+        return
+
+    if role != "legacy":
+        explicit_reminder = bool(re.search(r"리마인|알림", text) or (re.search(r"알려", text) and re.search(r"내일|오늘|모레|분\s*뒤|\d\s*시|\d{1,2}:\d{2}|\d+[월./-]", text)))
+        project_request = bool(re.search(r"프로젝트|SECRETARY|_STATUS|_STATE", text, re.I))
+        if role == "project" and explicit_reminder and "브리핑" not in text:
+            yield Reply("시간 알림과 마감 리마인더는 개인 비서 봇에서 요청해주세요. 프로젝트 마감 정보는 원본에 유지됩니다.")
+            return
+        if role == "personal" and project_request and not explicit_reminder:
+            yield Reply("프로젝트 상태·다음 할 일·막힌 점·아이디어는 프로젝트 봇에서 요청해주세요.")
+            return
+        from .llm.factory import get_client
+        try:
+            result = run_turn(get_client(), text, source=f"{source}:{role}", role=role)
+            yield Reply(result.text)
+        except Exception:
+            logging.exception("Role router failed")
+            yield Reply("처리하는 중 오류가 발생했습니다.")
         return
 
     mode = router_mode()

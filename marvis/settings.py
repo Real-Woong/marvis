@@ -99,3 +99,30 @@ def validate_required_settings() -> None:
         raise ValueError(
             "TELEGRAM_ALLOWED_USER_ID must be a number"
         )
+
+
+# 새 토큰을 하나라도 지정하면 분리 모드. 기존 변수는 personal에만 승계합니다.
+SPLIT_BOTS = bool(os.getenv("PERSONAL_TELEGRAM_BOT_TOKEN") or os.getenv("PROJECT_TELEGRAM_BOT_TOKEN"))
+BOT_CONFIG = {
+    "personal": {
+        "token": os.getenv("PERSONAL_TELEGRAM_BOT_TOKEN") or TELEGRAM_BOT_TOKEN,
+        "chat_id": os.getenv("PERSONAL_TELEGRAM_CHAT_ID") or ENV_TELEGRAM_CHAT_ID,
+        "user_id": os.getenv("PERSONAL_TELEGRAM_ALLOWED_USER_ID") or TELEGRAM_ALLOWED_USER_ID,
+    },
+    "project": {
+        "token": os.getenv("PROJECT_TELEGRAM_BOT_TOKEN"),
+        "chat_id": os.getenv("PROJECT_TELEGRAM_CHAT_ID"),
+        "user_id": os.getenv("PROJECT_TELEGRAM_ALLOWED_USER_ID"),
+    },
+}
+
+def validate_bot_settings():
+    roles = ("personal", "project") if SPLIT_BOTS else ("personal",)
+    for role in roles:
+        config = BOT_CONFIG[role]
+        if not config["token"] or not str(config["user_id"] or "").isdigit():
+            raise ValueError(f"{role}: token and numeric allowed user ID are required")
+        if config["chat_id"] and not str(config["chat_id"]).lstrip("-").isdigit():
+            raise ValueError(f"{role}: chat ID must be numeric")
+    if SPLIT_BOTS and BOT_CONFIG["personal"]["token"] == BOT_CONFIG["project"]["token"]:
+        raise ValueError("The two bots must use different tokens")

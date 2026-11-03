@@ -31,7 +31,7 @@ from .settings import (
     GEMINI_API_KEY,
     SIRI_SHORTCUT_SECRET,
     STACKCHAN_MCP_ENDPOINT,
-    TELEGRAM_BOT_TOKEN,
+    TELEGRAM_BOT_TOKEN, BOT_CONFIG,
 )
 
 REDACTED = "***REDACTED***"
@@ -69,7 +69,7 @@ class RedactingFormatter(logging.Formatter):
 
 def redact(text: str) -> str:
     """로그가 아닌 곳(사용자 메시지, 예외 문구)에서 쓸 수 있는 같은 규칙."""
-    for secret in (TELEGRAM_BOT_TOKEN, GEMINI_API_KEY, ANTHROPIC_API_KEY,
+    for secret in (BOT_CONFIG["personal"]["token"], BOT_CONFIG["project"]["token"], TELEGRAM_BOT_TOKEN, GEMINI_API_KEY, ANTHROPIC_API_KEY,
                    SIRI_SHORTCUT_SECRET, STACKCHAN_MCP_ENDPOINT):
         if secret and len(secret) >= 12 and secret in text:
             text = text.replace(secret, REDACTED)
@@ -86,7 +86,7 @@ def configure_logging(level: int = logging.INFO) -> None:
     handler.setFormatter(
         RedactingFormatter(
             "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-            [TELEGRAM_BOT_TOKEN, GEMINI_API_KEY, ANTHROPIC_API_KEY,
+            [BOT_CONFIG["personal"]["token"], BOT_CONFIG["project"]["token"], TELEGRAM_BOT_TOKEN, GEMINI_API_KEY, ANTHROPIC_API_KEY,
              SIRI_SHORTCUT_SECRET, STACKCHAN_MCP_ENDPOINT],
         )
     )

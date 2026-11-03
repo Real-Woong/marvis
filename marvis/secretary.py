@@ -251,7 +251,13 @@ def status_file(status_path: str) -> "os.PathLike":
     render.py의 ROOT = SCRIPT_DIR.parent와 같은 규칙입니다. 둘이 어긋나면 파일을
     못 찾아 write_back이 실패하므로, 조용히 엉뚱한 파일을 고치지는 않습니다.
     """
-    return SECRETARY_DIR.parent / status_path / "_STATUS.md"
+    directory = (SECRETARY_DIR.parent / status_path).resolve()
+    root = SECRETARY_DIR.parent.resolve()
+    if not directory.is_relative_to(root):
+        raise WriteBackError("프로젝트 원본 경로가 허용된 루트를 벗어납니다.")
+    status = directory / "_STATUS.md"
+    state = directory / "_STATE.md"
+    return status if status.is_file() or not state.is_file() else state
 
 
 def _to_secretary_status(status: str, sub_status: str | None) -> str:
@@ -369,11 +375,32 @@ def write_back(
 
     original = path.read_text(encoding="utf-8")
     match = _FRONTMATTER.match(original)
-    if match is None:
+    inherited = {}
+    if match is None and path.name == "_STATE.md":
+        # 상세 인수인계 본문을 남기고 단일 파서가 지원하는 메타데이터를 덧붙입니다.
+        # 파서를 복제하지 않고 SECRETARY가 읽은 현재 값을 승계합니다.
+        index = load_index(refresh=True, force=True)
+        record = next((r for r in (index or {}).get("projects", [])
+                       if r.get("path") == status_path), None)
+        if record is None:
+            raise WriteBackError("_STATE.md의 현재 메타데이터를 읽지 못했습니다.")
+        frontmatter = ""
+        for key in ("name", "status", "role", "updated", "links"):
+            value = " ".join(str(record.get(key) or "").split())
+            frontmatter = _set_scalar(frontmatter, key, value)
+        frontmatter = _set_scalar(frontmatter, "stack", "[" + ", ".join(record.get("stack") or []) + "]")
+        for key in ("next", "blockers"):
+            frontmatter = _set_list(frontmatter, key, record.get(key) or [])
+        inherited = {key: record.get(key) for key in
+                     ("name", "status", "role", "stack", "next", "blockers", "summary")}
+        frontmatter = _set_scalar(frontmatter, "summary", " ".join((record.get("summary") or "").split()))
+        body = original
+        opening, closing = "---\n", "---\n"
+    elif match is None:
         raise WriteBackError(f"프론트매터가 없어 안전하게 고칠 수 없습니다: {path}")
-
-    opening, frontmatter, closing, body = match.groups()
-    expected: dict = {}
+    else:
+        opening, frontmatter, closing, body = match.groups()
+    expected: dict = inherited.copy()
 
     if status is not None:
         secretary_status = _to_secretary_status(status, sub_status)
@@ -400,7 +427,10 @@ def write_back(
     if note is not None:
         # render.py는 요약을 공백 정리해서 읽으므로 확인도 같은 모양으로 합니다.
         summary = " ".join(note.split())
-        body = _set_summary(body, summary)
+        if re.search(r"^summary:", frontmatter, re.M):
+            frontmatter = _set_scalar(frontmatter, "summary", summary)
+        else:
+            body = _set_summary(body, summary)
         expected["summary"] = summary
 
     if not expected:
@@ -485,3 +515,21 @@ def append_note(status_path: str, text: str) -> str:
 
     logging.info("_STATUS.md 메모 추가 — %s: %s", status_path, content)
     return entry
+
+
+def project_details(status_path: str) -> dict:
+    """색인 전체 다음 할 일·막힘 및 원본에 덧붙인 아이디어를 조회합니다."""
+    index = load_index(refresh=False)
+    record = next((r for r in (index or {}).get("projects", [])
+                   if r.get("path") == status_path), {})
+    notes = ""
+    try:
+        text = status_file(status_path).read_text(encoding="utf-8")
+        if NOTE_HEADING in text:
+            notes = text.split(NOTE_HEADING, 1)[1]
+            notes = re.split(r"^##\s", notes, maxsplit=1, flags=re.M)[0]
+            notes = re.sub(r"<!--.*?-->", "", notes, flags=re.S).strip()
+    except OSError:
+        notes = "원본을 읽지 못했습니다."
+    return {"next": record.get("next", []), "blockers": record.get("blockers", []),
+            "ideas_and_notes": notes}

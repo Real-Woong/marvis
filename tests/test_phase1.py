@@ -310,7 +310,7 @@ class ToolSurfaceTest(unittest.TestCase):
             "delete_item", "list_projects", "add_project", "update_project",
             "add_project_note", "save_recurring_schedule",
             "list_recurring_schedules", "update_recurring_schedule",
-            "delete_recurring_schedule", "clarify",
+            "delete_recurring_schedule", "clarify", "update_schedule",
         }
         self.assertEqual(set(REGISTRY), expected)
         for name, spec in REGISTRY.items():
@@ -327,7 +327,7 @@ class ToolSurfaceTest(unittest.TestCase):
         writers = {
             "save_memory", "complete_item", "delete_item", "add_project",
             "update_project", "add_project_note", "save_recurring_schedule",
-            "update_recurring_schedule", "delete_recurring_schedule",
+            "update_recurring_schedule", "delete_recurring_schedule", "update_schedule",
         }
         for name, spec in REGISTRY.items():
             self.assertEqual(spec.writes, name in writers, name)

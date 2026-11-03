@@ -8,7 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .core import SOURCE_SIRI, handle_message
 from .reminders import send_proactive_telegram_message
-from .settings import SIRI_SHORTCUT_SECRET, SIRI_WEBHOOK_HOST, SIRI_WEBHOOK_PORT
+from .settings import SIRI_SHORTCUT_SECRET, SIRI_WEBHOOK_HOST, SIRI_WEBHOOK_PORT, SPLIT_BOTS
 
 
 def _handle_captured_text(text: str) -> str:
@@ -20,7 +20,7 @@ def _handle_captured_text(text: str) -> str:
     빼고 실제 답변만 돌려줍니다.
     """
     try:
-        replies = [reply for reply in handle_message(text, source=SOURCE_SIRI) if not reply.ack]
+        replies = [reply for reply in handle_message(text, source=SOURCE_SIRI, role="personal" if SPLIT_BOTS else "legacy") if not reply.ack]
     except Exception:
         logging.exception("Error while handling Siri capture")
         return "답변을 생성하는 중 오류가 발생했습니다."

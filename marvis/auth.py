@@ -6,7 +6,7 @@ from functools import wraps
 from telegram import Update
 from telegram.ext import ContextTypes
 
-from .settings import TELEGRAM_ALLOWED_USER_ID
+from .settings import TELEGRAM_ALLOWED_USER_ID, BOT_CONFIG
 
 
 def owner_only(handler):
@@ -25,7 +25,9 @@ def owner_only(handler):
             )
             return
 
-        if str(user.id) != TELEGRAM_ALLOWED_USER_ID:
+        role = context.bot_data.get("role", "legacy")
+        allowed = TELEGRAM_ALLOWED_USER_ID if role == "legacy" else BOT_CONFIG[role]["user_id"]
+        if str(user.id) != allowed:
             logging.warning(
                 "허용되지 않은 Telegram 접근: user_id=%s",
                 user.id,

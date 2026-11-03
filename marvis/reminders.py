@@ -21,7 +21,7 @@ from .memory import format_weekdays
 from .projects import get_briefing_projects
 from .secretary import format_sync_result
 from .secretary import sync as sync_secretary_projects
-from .settings import TELEGRAM_BOT_TOKEN
+from .settings import TELEGRAM_BOT_TOKEN, BOT_CONFIG, SPLIT_BOTS
 from .storage import get_chat_id, get_last_briefing_date, save_last_briefing_date
 from .time_utils import now_kst, now_string
 from .voice import split_for_telegram
@@ -41,17 +41,19 @@ _NO_TIME = "--:--"
 BRIEFING_WINDOW = timedelta(hours=2)
 
 
-def send_proactive_telegram_message(text: str) -> bool:
+def send_proactive_telegram_message(text: str, role: str | None = None) -> bool:
     """Telegram Bot API를 직접 호출해 저장된 채팅방으로 메시지를 보냅니다."""
-    chat_id = get_chat_id()
+    role = role or ("personal" if SPLIT_BOTS else "legacy")
+    chat_id = get_chat_id() if role == "legacy" else get_chat_id(role)
+    token = TELEGRAM_BOT_TOKEN if role == "legacy" else BOT_CONFIG[role]["token"]
     if not chat_id:
         logging.warning("No Telegram chat_id is saved. Cannot send proactive reminder.")
         return False
-    if not TELEGRAM_BOT_TOKEN:
+    if not token:
         logging.warning("No Telegram bot token is configured.")
         return False
 
-    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
     data = urllib.parse.urlencode({"chat_id": chat_id, "text": text}).encode("utf-8")
     try:
         request = urllib.request.Request(url, data=data, method="POST")
@@ -63,7 +65,7 @@ def send_proactive_telegram_message(text: str) -> bool:
         return False
 
 
-def send_proactive_long_message(text: str) -> bool:
+def send_proactive_long_message(text: str, role: str | None = None) -> bool:
     """상한을 넘는 브리핑도 잘리지 않게 나눠 보냅니다.
 
     sendMessage는 4096자를 넘으면 400을 돌려주고, 그러면 그날 브리핑은
@@ -73,10 +75,11 @@ def send_proactive_long_message(text: str) -> bool:
     chunks = split_for_telegram(text)
     if not chunks:
         return False
-    if not send_proactive_telegram_message(chunks[0]):
-        return False
-    for chunk in chunks[1:]:
-        send_proactive_telegram_message(chunk)
+    for chunk in chunks:
+        sent = (send_proactive_telegram_message(chunk) if role in (None, "legacy")
+                else send_proactive_telegram_message(chunk, role))
+        if not sent:
+            return False
     return True
 
 
@@ -126,8 +129,12 @@ def format_briefing_project_lines() -> list[str]:
     ]
 
 
-def build_briefing_message(current: datetime) -> str:
+def build_briefing_message(current: datetime, role: str = "legacy") -> str:
     """하루치 브리핑 전체를 메시지 한 통으로 만듭니다."""
+    if role == "personal":
+        return "\n".join([f"📋 {current.date()} 개인 브리핑", "[오늘 할 일]"] + format_today_todo_lines(current.date()))
+    if role == "project":
+        return "\n".join([f"📋 {current.date()} 프로젝트 브리핑", "[프로젝트]"] + format_briefing_project_lines())
     today = current.date()
     weekday = _WEEKDAY_NAMES[today.weekday()]
     return "\n".join(
@@ -148,10 +155,10 @@ def briefing_time_for(current: datetime) -> tuple[int, int] | None:
     return (8, 30)  # 월~금
 
 
-def send_morning_briefing_if_due(current: datetime) -> None:
+def send_morning_briefing_if_due(current: datetime, role: str = "legacy") -> None:
     """예정 시각이 지났고 오늘 아직 안 보냈다면 아침 브리핑을 한 통 보냅니다."""
     today = current.date().isoformat()
-    if get_last_briefing_date() == today:
+    if get_last_briefing_date(role) == today:
         return
 
     scheduled = briefing_time_for(current)
@@ -168,7 +175,7 @@ def send_morning_briefing_if_due(current: datetime) -> None:
     # 보내는 대신 오늘 브리핑은 건너뛴 것으로 기록합니다.
     if current > scheduled_at + BRIEFING_WINDOW:
         logging.info("Briefing window for %s has passed; skipping.", today)
-        save_last_briefing_date(today)
+        save_last_briefing_date(today, role)
         with transaction() as tx:
             log_event(
                 tx, "briefing.skipped", entity="system", source="reminder_loop",
@@ -185,12 +192,12 @@ def send_morning_briefing_if_due(current: datetime) -> None:
         logging.exception("SECRETARY 동기화 실패, 이전 상태로 브리핑합니다: %s", error)
 
     projects = get_briefing_projects()
-    if not send_proactive_long_message(build_briefing_message(current)):
+    if not send_proactive_long_message(build_briefing_message(current, role), role):
         # 보내지 못했으면 오늘 보낸 것으로 적지 않습니다. 다음 순회에서
         # (창 안이라면) 다시 시도합니다.
         return
 
-    save_last_briefing_date(today)
+    save_last_briefing_date(today, role)
     with transaction() as tx:
         log_event(
             tx, "briefing.sent", entity="system", source="reminder_loop",
@@ -204,7 +211,8 @@ def reminder_loop() -> None:
     while True:
         try:
             current = now_kst()
-            send_morning_briefing_if_due(current)
+            for role in (("personal", "project") if SPLIT_BOTS else ("legacy",)):
+                send_morning_briefing_if_due(current, role)
 
             for item in get_due_reminders(now_string()):
                 message = (
