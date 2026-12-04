@@ -263,9 +263,16 @@ class BriefingWindowTest(unittest.TestCase):
         self.assertEqual(len(self.sent), 1, self.sent)
         message = self.sent[0]
         for name in ("Alpha", "Beta", "Gamma"):
-            self.assertIn(f"{name}: {name} 다음 할 일", message)
+            self.assertIn(f"• {name}\n  {name} 다음 할 일", message)
         self.assertIn("[오늘 할 일]", message)
         self.assertIn("[프로젝트]", message)
+
+    def test_long_next_steps_are_cut_in_the_briefing(self):
+        from marvis.reminders import _shorten
+
+        self.assertEqual(_shorten("짧은 `할` 일"), "짧은 할 일")
+        self.assertEqual(_shorten("가" * 40), "가" * 40)
+        self.assertEqual(_shorten("가" * 41), "가" * 40 + "…")
 
     def test_a_failed_send_is_not_marked_as_sent(self):
         """전송이 실패했는데 보냈다고 적으면 그날 브리핑은 영영 안 옵니다."""

@@ -118,13 +118,22 @@ def format_today_todo_lines(today) -> list[str]:
     return [f"  {at or _NO_TIME}  {text}" for at, text in entries]
 
 
+_BRIEFING_STEP_LIMIT = 40
+
+
+def _shorten(text: str, limit: int = _BRIEFING_STEP_LIMIT) -> str:
+    """휴대폰에서 훑어볼 길이로 자릅니다. 전체 내용은 원본에 그대로 있습니다."""
+    line = _one_line(text).replace("`", "")
+    return line if len(line) <= limit else line[:limit].rstrip() + "…"
+
+
 def format_briefing_project_lines() -> list[str]:
-    """브리핑에 실을 진행중 프로젝트와 다음 할 일."""
+    """브리핑에 실을 진행중 프로젝트와 다음 할 일. 프로젝트마다 두 줄입니다."""
     projects = get_briefing_projects()
     if not projects:
         return ["  진행중인 프로젝트 없음"]
     return [
-        f"  - {project['name']}: {_one_line(project.get('next_steps')) or '다음 할 일 미정'}"
+        f"• {project['name']}\n  {_shorten(project.get('next_steps')) or '다음 할 일 미정'}"
         for project in projects
     ]
 
