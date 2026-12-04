@@ -50,6 +50,20 @@ class BotRoles(unittest.TestCase):
             self.assertIn(included, commands)
             self.assertNotIn(excluded, commands)
 
+    def test_briefing_command_sends_without_marking_the_day(self):
+        from marvis import handlers
+
+        for role in ("personal", "project"):
+            commands = set().union(*(getattr(h, "commands", set()) for h in build_application(role).handlers[0]))
+            self.assertIn("briefing", commands)
+        update = SimpleNamespace(effective_user=SimpleNamespace(id=22), effective_chat=SimpleNamespace(id=202),
+                                 effective_message=SimpleNamespace(reply_text=AsyncMock()))
+        with patch("marvis.secretary.sync") as sync, patch.object(reminders, "build_briefing_message", return_value="briefing"), patch.object(handlers, "send_long_text", new_callable=AsyncMock) as send:
+            asyncio.run(handlers.briefing_command(update, SimpleNamespace(bot_data={"role": "project"})))
+        sync.assert_called_once()
+        send.assert_awaited_once_with(update, "briefing")
+        self.assertIsNone(storage.get_last_briefing_date("project"))
+
     def test_auth_per_role_and_unauthorized_start_does_not_register(self):
         handler = AsyncMock()
         wrapped = owner_only(handler)

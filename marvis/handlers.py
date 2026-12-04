@@ -84,11 +84,12 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if role != "legacy":
         commands = ("/schedule /memory /done — 개인 일정·할 일·리마인더" if role == "personal"
                     else "/projects /project_update /ideas — 프로젝트 상태·다음 할 일·막힘·아이디어")
-        await update.message.reply_text(commands + "\n자연어로 요청해도 됩니다. 다른 역할의 업무는 담당 봇으로 안내합니다.")
+        await update.message.reply_text(commands + "\n/briefing — 브리핑 지금 받기\n자연어로 요청해도 됩니다. 다른 역할의 업무는 담당 봇으로 안내합니다.")
         return
 
     message = (
         "Marvis 사용 방법:\n\n"
+        "브리핑 지금 받기: /briefing\n\n"
         "1. 그냥 말하면 됩니다.\n예: 내일 병원 예약 확인해야 해\n\n"
         "2. 시간 알림도 가능합니다.\n"
         "예: 오늘 오후 8시에 운동하라고 알려줘\n"
@@ -122,6 +123,28 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "한 건씩 보내주세요."
     )
     await update.message.reply_text(message)
+
+
+@owner_only
+async def briefing_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """이 봇의 아침 브리핑을 지금 한 번 보냅니다.
+
+    '오늘 보냄' 기록은 남기지 않습니다. 확인하려고 불렀다가 다음 정기
+    브리핑이 빠지면 안 됩니다.
+    """
+    from .reminders import build_briefing_message
+    from .secretary import sync
+    from .time_utils import now_kst
+
+    role = context.bot_data.get("role", "legacy")
+    save_chat_id(update.effective_chat.id, role)
+    if role != "personal":
+        try:
+            sync(force=True)
+        except Exception as error:
+            # 정기 브리핑처럼, 동기화가 실패해도 이전 상태로 보냅니다.
+            logging.exception("SECRETARY 동기화 실패, 이전 상태로 브리핑합니다: %s", error)
+    await send_long_text(update, build_briefing_message(now_kst(), role))
 
 
 @owner_only

@@ -5,6 +5,7 @@ import logging
 from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters
 
 from .handlers import (
+    briefing_command,
     done_command,
     forget_all_command,
     handle_text,
@@ -34,7 +35,7 @@ def build_application(role="legacy"):
     token = TELEGRAM_BOT_TOKEN if role == "legacy" else BOT_CONFIG[role]["token"]
     app = ApplicationBuilder().token(token).build()
     app.bot_data["role"] = role
-    commands = {"start": start, "help": help_command}
+    commands = {"start": start, "help": help_command, "briefing": briefing_command}
     if role in ("legacy", "personal"):
         commands.update(memory=memory_command, schedule=schedule_command,
                         done=done_command, forget_all_marvis=forget_all_command)
