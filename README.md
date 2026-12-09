@@ -315,7 +315,7 @@ Ctrl + O
 Enter
 Ctrl + X
 
-Manual Run
+Manual Run (Oracle-era record)
 
 source venv/bin/activate
 python bot.py
@@ -326,7 +326,7 @@ Marvis bot is running...
 
 Then send a message to the Telegram bot.
 
-systemd Service Setup
+systemd Service Setup (Oracle-era record; now a macOS LaunchDaemon)
 
 To keep the bot running after closing the SSH session, register it as a systemd service.
 
@@ -367,7 +367,7 @@ Exit the status screen with:
 
 q
 
-Useful Service Commands
+Useful Service Commands (Oracle-era record)
 
 Check status:
 
@@ -385,7 +385,7 @@ View logs:
 
 journalctl -u marvis-bot -f
 
-Troubleshooting
+Troubleshooting (Oracle-era notes)
 
 SSH key permission error
 
@@ -418,11 +418,11 @@ The bot may show a warning that the google.generativeai package is deprecated.
 This is currently only a warning. The bot still works.
 The code can be migrated to the newer google.genai SDK in the future.
 
-Cost Notes
+Cost Notes (Oracle-era record)
 
 This project was designed for free-tier usage.
 
-Current checked status:
+Status when checked on Oracle (the Oracle instance is no longer used):
 
 * Oracle instance: VM.Standard.E2.1.Micro
 * Gemini API: Free tier
@@ -438,7 +438,7 @@ Important precautions:
 * Do not commit .env
 * Do not create paid Oracle resources such as Load Balancer, NAT Gateway, paid database, or extra block volumes
 
-Current Status
+Current Status (as of the first Oracle deployment, not current)
 
 * Oracle server created
 * SSH connection completed
@@ -609,7 +609,7 @@ Ctrl + O
 Enter
 Ctrl + X
 
-수동 실행
+수동 실행 (Oracle 시절 기록)
 
 source venv/bin/activate
 python bot.py
@@ -620,7 +620,7 @@ Marvis bot is running...
 
 이후 Telegram 봇에게 메시지를 보내면 텍스트 답변과 음성 mp3 파일을 받을 수 있습니다.
 
-systemd 서비스 등록
+systemd 서비스 등록 (Oracle 시절 기록, 현재는 macOS LaunchDaemon)
 
 SSH 터미널을 닫아도 봇이 계속 실행되도록 systemd 서비스로 등록합니다.
 
@@ -659,7 +659,7 @@ Active: active (running)
 
 상태 화면에서 나올 때는 q를 누릅니다.
 
-자주 쓰는 명령어
+자주 쓰는 명령어 (Oracle 시절 기록)
 
 상태 확인:
 
@@ -677,7 +677,7 @@ sudo systemctl stop marvis-bot
 
 journalctl -u marvis-bot -f
 
-트러블슈팅
+트러블슈팅 (Oracle 시절 기록)
 
 SSH 키 권한 오류
 
@@ -710,11 +710,11 @@ google.generativeai 패키지가 deprecated 예정이라는 경고가 출력될 
 현재는 경고일 뿐이며 봇은 정상 실행됩니다.
 추후 google.genai SDK로 마이그레이션할 예정입니다.
 
-비용 관련 주의사항
+비용 관련 주의사항 (Oracle 시절 기록)
 
 이 프로젝트는 무료 티어 사용을 기준으로 구성했습니다.
 
-현재 확인한 상태:
+Oracle 사용 당시 확인한 상태 (지금은 Oracle 인스턴스를 쓰지 않음):
 
 * Oracle instance: VM.Standard.E2.1.Micro
 * Gemini API: Free tier
@@ -730,7 +730,7 @@ google.generativeai 패키지가 deprecated 예정이라는 경고가 출력될 
 * .env 파일을 GitHub에 올리지 않기
 * Oracle에서 Load Balancer, NAT Gateway, 유료 DB, 추가 Block Volume 같은 유료 리소스를 만들지 않기
 
-현재 진행 상태
+현재 진행 상태 (첫 Oracle 배포 시점 기록, 현재 상태 아님)
 
 * Oracle 서버 생성 완료
 * SSH 접속 완료
