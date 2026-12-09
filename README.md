@@ -1,11 +1,11 @@
 # Marvis Bot
 > **A must-have Personal AI for people who keep forgetting ideas or find scheduling annoying.**  
 > **My + Jarvis = Marvis**
-Marvis Bot is a personal Telegram-based AI assistant running on an Oracle Cloud Ubuntu server.
+Marvis Bot is a personal Telegram-based AI assistant running on a Mac mini (it ran on an Oracle Cloud Ubuntu server until 2026-09).
 ---
 ## 🇺🇸 English
 ## Introduction
-**Marvis Bot** is a personal Telegram-based AI assistant running on an Oracle Cloud Ubuntu server.
+**Marvis Bot** is a personal Telegram-based AI assistant running on a Mac mini (it ran on an Oracle Cloud Ubuntu server until 2026-09).
 When the user sends a message through Telegram, Marvis generates a response using the Gemini API, converts the answer into a Korean mp3 voice file using gTTS, and sends both the text and audio response back through Telegram.
 > A must-have Personal AI for people who keep forgetting ideas or find scheduling annoying.  
 > **My + Jarvis = Marvis**
@@ -25,29 +25,28 @@ Features
 * Generate responses with Gemini API
 * Convert Korean text into mp3 speech
 * Send both text and audio responses
-* Run continuously on an Oracle Cloud server
-* Background execution with systemd
-* Automatic restart after server reboot
+* Run continuously on a Mac mini
+* Background execution with a macOS LaunchDaemon
+* Automatic start at boot and restart after a crash
 
 Tech Stack
 
 Area	Technology
-Server	Oracle Cloud VM
-OS	Ubuntu 22.04
+Server	Mac mini (since 2026-09)
+OS	macOS
 Bot Framework	python-telegram-bot
 AI Model	Google Gemini API (google-genai, function calling)
 TTS	gTTS
-Process Manager	systemd
+Process Manager	launchd (LaunchDaemon)
 Language	Python
 
-Server Environment
+Server Environment (history)
 
-Cloud Provider: Oracle Cloud Infrastructure
-Instance Shape: VM.Standard.E2.1.Micro
-OS: Ubuntu 22.04
-User: ubuntu
-
-The server was configured using an Oracle Always Free eligible instance.
+Until 2026-09 the bot ran on an Oracle Cloud Always Free instance
+(VM.Standard.E2.1.Micro, Ubuntu 22.04, systemd). It now runs on the Mac mini;
+see "Running on the Mac mini" below. The Oracle-era setup notes further down
+(server installation, systemd, cost notes, current status) are kept as a record
+of the earlier deployment.
 
 Data Storage
 
@@ -278,7 +277,7 @@ python bot.py
 VS Code is configured to select this interpreter automatically. Do not create a
 project-local `venv` or `.venv` directory.
 
-Server installation:
+Server installation (Oracle-era record; the current deployment is the LaunchDaemon above):
 
 1. Connect to the server
 
@@ -469,7 +468,7 @@ Future Improvements
 
 Marvis Bot 소개
 
-Marvis Bot은 Oracle Cloud Ubuntu 서버 위에서 실행되는 개인용 Telegram AI 비서입니다.
+Marvis Bot은 Mac mini 위에서 실행되는 개인용 Telegram AI 비서입니다. (2026-09까지는 Oracle Cloud Ubuntu 서버에서 실행했습니다.)
 
 사용자가 Telegram으로 메시지를 보내면, Marvis는 Gemini API를 통해 답변을 생성하고, gTTS를 이용해 답변을 한국어 음성 mp3 파일로 변환한 뒤, 텍스트 답변과 음성 답변을 함께 Telegram으로 전송합니다.
 
@@ -494,29 +493,27 @@ Telegram 메시지 입력
 * Gemini API 기반 답변 생성
 * 한국어 음성 mp3 변환
 * 텍스트 답변 + 음성 답변 동시 전송
-* Oracle Cloud 서버에서 24시간 대기
-* systemd를 통한 백그라운드 실행
-* 서버 재부팅 후 자동 실행
+* Mac mini에서 24시간 대기
+* macOS LaunchDaemon을 통한 백그라운드 실행
+* 부팅 시 자동 시작, 비정상 종료 시 자동 재시작
 
 기술 스택
 
 구분	기술
-Server	Oracle Cloud VM
-OS	Ubuntu 22.04
+Server	Mac mini (2026-09부터)
+OS	macOS
 Bot Framework	python-telegram-bot
 AI Model	Google Gemini API (google-genai, function calling)
 TTS	gTTS
-Process Manager	systemd
+Process Manager	launchd (LaunchDaemon)
 Language	Python
 
-서버 환경
+서버 환경 (이력)
 
-Cloud Provider: Oracle Cloud Infrastructure
-Instance Shape: VM.Standard.E2.1.Micro
-OS: Ubuntu 22.04
-User: ubuntu
-
-현재 서버는 Oracle Always Free 대상 인스턴스를 기준으로 구성했습니다.
+2026-09까지는 Oracle Cloud Always Free 인스턴스(VM.Standard.E2.1.Micro,
+Ubuntu 22.04, systemd)에서 실행했고, 지금은 Mac mini에서 실행합니다. 위의
+"Running on the Mac mini" 절을 참고하세요. 아래 Oracle 시절의 설치·systemd·비용·
+진행 상태 내용은 이전 배포의 기록으로 남겨 둡니다.
 
 프로젝트 구조
 
@@ -574,7 +571,7 @@ GEMINI_API_KEY=your_gemini_api_key_here
 
 .env 파일에는 민감한 API 키가 들어가므로 GitHub에 올리면 안 됩니다.
 
-설치 방법
+설치 방법 (Oracle 시절 기록, 현재 배포는 위의 LaunchDaemon)
 
 1. 서버 접속
 
